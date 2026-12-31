@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: paid_downloads
+    ports:
+      - 127.0.0.1:5434:5432
+    healthcheck:
+      test: pg_isready -U postgres -d paid_downloads
+      interval: 2s
+      retries: 20
+
+  # An S3 server that checks SigV4 signatures and enforces bucket policies.
+  s3:
+    image: versity/versitygw:v1.12.0
+    command: --port :7070 --iam-dir /iam posix /data
+    environment:
+      ROOT_ACCESS_KEY: localroot
+      ROOT_SECRET_KEY: local-root-secret
+    volumes:
+      - ./infra/s3/users.json:/iam/users.json:ro
+      - s3-data:/data
+    ports:
+      - 127.0.0.1:7070:7070
+    healthcheck:
+      test: nc -z 127.0.0.1 7070
+      interval: 2s
+      retries: 20
+
+volumes:
+  s3-data:

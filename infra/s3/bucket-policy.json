@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AppReadsProducts",
+      "Effect": "Allow",
+      "Principal": "app",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::paid-downloads/products/*"
+    },
+    {
+      "Sid": "PublisherWritesProducts",
+      "Effect": "Allow",
+      "Principal": "publisher",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::paid-downloads/products/*"
+    }
+  ]
+}
