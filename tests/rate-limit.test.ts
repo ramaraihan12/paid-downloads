@@ -37,15 +37,18 @@ const shopTokens = async (action: string) => {
   return rows[0]?.count;
 };
 
-test('each visitor has their own limit, and a blocked one costs the shop nothing', async () => {
+test.each([
+  ['buy', 10],
+  ['refund', 20],
+] as const)('a visitor out of %s tokens costs the shop nothing', async (action, limit) => {
   const blocked = from(randomUUID());
   // In parallel, to show that no two requests share a token.
-  const taken = await Promise.all(Array.from({ length: 15 }, () => takeTokens(blocked, 'buy')));
-  expect(taken.filter(Boolean)).toHaveLength(10);
-  expect(await shopTokens('buy')).toBe(10);
+  const taken = await Promise.all(Array.from({ length: 25 }, () => takeTokens(blocked, action)));
+  expect(taken.filter(Boolean)).toHaveLength(limit);
+  expect(await shopTokens(action)).toBe(limit);
 
-  expect(await takeTokens(from(randomUUID()), 'buy')).toBe(true);
-  expect(await shopTokens('buy')).toBe(11);
+  expect(await takeTokens(from(randomUUID()), action)).toBe(true);
+  expect(await shopTokens(action)).toBe(limit + 1);
 });
 
 test('the visitor limit starts over after an hour, and actions are counted apart', async () => {
@@ -60,6 +63,7 @@ test('the visitor limit starts over after an hour, and actions are counted apart
 
 test.each([
   ['buy', 500],
+  ['refund', 500],
   ['download', 1200],
 ] as const)('the whole shop stops at its daily limit for %s', async (action, limit) => {
   await takeTokens(from(randomUUID()), action);

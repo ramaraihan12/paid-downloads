@@ -5,12 +5,19 @@ import { Mat } from '@/components/mat';
 import styles from '@/components/orders.module.css';
 import sheet from '@/components/sheet.module.css';
 import { findPaper } from '@/lib/catalog';
-import { listOrders } from '@/lib/orders';
+import { listOrders, orderState } from '@/lib/orders';
 import { readSession } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Your orders', robots: { index: false } };
 
-const statuses = { pending: 'Not paid yet', paid: 'Paid', failed: 'Declined' };
+const statuses = {
+  pending: 'Not paid yet',
+  failed: 'Declined',
+  paid: 'Paid',
+  'partly-refunded': 'Partly refunded',
+  refunding: 'Refund pending',
+  refunded: 'Refunded',
+};
 
 export default async function Orders() {
   const session = await readSession();
@@ -40,7 +47,7 @@ export default async function Orders() {
                 <span className={styles.when}>
                   <Time iso={order.createdAt.toISOString()} />
                 </span>
-                <span className={styles.status}>{statuses[order.status]}</span>
+                <span className={styles.status}>{statuses[orderState(order)]}</span>
               </li>
             ))}
           </ul>

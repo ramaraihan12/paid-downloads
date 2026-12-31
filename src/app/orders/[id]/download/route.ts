@@ -1,4 +1,4 @@
-import { getOrder } from '@/lib/orders';
+import { canDownload, getOrder } from '@/lib/orders';
 import { takeTokens } from '@/lib/rate-limit';
 import { readSession } from '@/lib/session';
 import { presignDownload } from '@/lib/storage';
@@ -11,7 +11,7 @@ export async function GET(
   const sessionHash = await readSession();
   const order = sessionHash && (await getOrder(id, sessionHash));
   if (!order) return new Response('Not found', { status: 404 });
-  if (order.status !== 'paid') return seeOther(`/orders/${id}`);
+  if (!canDownload(order)) return seeOther(`/orders/${id}`);
   if (!(await takeTokens(request.headers, 'download'))) return seeOther('/limit');
   const url = await presignDownload(order.paperSlug);
   return seeOther(url ?? `/orders/${id}?unavailable=1`);
