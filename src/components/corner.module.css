@@ -1,0 +1,13 @@
+.corner {
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.corner img {
+  display: block;
+  width: 210mm;
+  max-width: none;
+  height: 200mm;
+  /* The file has a white ground. This lets the colour of the sheet through. */
+  mix-blend-mode: multiply;
+}

@@ -16,6 +16,7 @@ const csp = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  agentRules: false,
   async redirects() {
     return [{ source: '/', destination: '/usd', permanent: false }];
   },

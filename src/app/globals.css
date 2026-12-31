@@ -1,0 +1,123 @@
+:root {
+  --mat: #14574a;
+  --grid: #2c6f61;
+  --paper: #fbfdfc;
+  --ink: #10211d;
+  --pencil: #f6c324;
+  --margin: #d23b33;
+  --quiet: #45564f;
+  --feint: #c3d5d0;
+
+  /* Everything on the mat is a multiple of 10 mm, so sheets land on its lines. */
+  --mat-width: 100mm;
+  --columns: 1;
+  --sheet: 80mm;
+}
+
+@media (min-width: 203mm) {
+  :root {
+    --mat-width: 190mm;
+    --columns: 2;
+  }
+}
+
+@media (min-width: 248mm) {
+  :root {
+    --mat-width: 230mm;
+    --sheet: 100mm;
+  }
+}
+
+@media (min-width: 328mm) {
+  :root {
+    --mat-width: 310mm;
+    --columns: 3;
+    --sheet: 90mm;
+  }
+}
+
+@media (min-width: 358mm) {
+  :root {
+    --mat-width: 340mm;
+    --sheet: 100mm;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* The viewport takes the value from html, which leaves the body free to clip the mat's edge. */
+html,
+body {
+  overflow-x: clip;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--mat);
+  color: var(--ink);
+  font:
+    400 1.0625rem/1.5 var(--font-text),
+    sans-serif;
+}
+
+h1,
+h2,
+p,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul {
+  list-style: none;
+}
+
+h1,
+h2 {
+  font-family: var(--font-label), sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+/* White then ink, so one of the two rings always shows on green, white and yellow. */
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  padding: 0.75rem 1rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}

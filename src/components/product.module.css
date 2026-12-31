@@ -1,0 +1,74 @@
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 10mm;
+}
+
+.preview {
+  height: 100mm;
+}
+
+.terms {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--quiet);
+  font:
+    500 1.375rem/1.1 var(--font-label),
+    sans-serif;
+  gap: 1rem;
+}
+
+.terms strong {
+  color: var(--ink);
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.diagram {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.diagram .a4 {
+  fill: color-mix(in srgb, var(--mat) 14%, var(--paper));
+}
+
+.diagram .letter {
+  stroke: var(--margin);
+  stroke-width: 1.5;
+}
+
+.diagram text {
+  fill: var(--ink);
+  font:
+    500 19px/1 var(--font-label),
+    sans-serif;
+  stroke: none;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 1rem;
+  color: var(--paper);
+}
+
+@media (min-width: 203mm) {
+  .columns {
+    grid-template-columns: 1fr max(var(--sheet), 90mm);
+  }
+
+  .preview {
+    height: 200mm;
+  }
+
+  .side {
+    position: sticky;
+    top: 10mm;
+  }
+}

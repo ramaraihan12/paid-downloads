@@ -1,0 +1,50 @@
+.page {
+  min-height: 100vh;
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+}
+
+.band {
+  padding: 0.875rem 1rem;
+  background: var(--margin);
+  color: #fff;
+  font:
+    600 1.375rem/1.2 var(--font-label),
+    sans-serif;
+  text-align: center;
+}
+
+.slip {
+  width: min(110mm, 100% - 2rem);
+  margin: 10mm auto;
+  padding: 8mm;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.slip:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.slip h1 {
+  margin-bottom: 1rem;
+  font-size: 2.375rem;
+}
+
+.slip .amount {
+  font:
+    600 1.75rem/1 var(--font-label),
+    sans-serif;
+}
+
+.slip form {
+  display: grid;
+  margin: 1.5rem 0 1rem;
+  gap: 1rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
