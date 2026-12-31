@@ -27,7 +27,8 @@ CREATE TABLE "testpay_refunds" (
 	"amount" integer NOT NULL,
 	"status" text DEFAULT 'open' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "testpay_refunds_key_unique" UNIQUE("key")
+	CONSTRAINT "testpay_refunds_key_unique" UNIQUE("key"),
+	CONSTRAINT "testpay_refunds_amount_positive" CHECK ("testpay_refunds"."amount" > 0)
 );
 --> statement-breakpoint
 ALTER TABLE "orders" ADD COLUMN "refund_pending_amount" integer DEFAULT 0 NOT NULL;--> statement-breakpoint

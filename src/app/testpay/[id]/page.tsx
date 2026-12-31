@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { send, settle } from '@/app/actions';
-import { Details, Latest } from '@/components/keep-place';
+import { Details, Latest, MessageForm } from '@/components/keep-place';
 import { Money } from '@/components/local';
 import sheet from '@/components/sheet.module.css';
 import { SubmitButton } from '@/components/submit-button';
@@ -136,7 +136,7 @@ export default async function TestPay({ params, searchParams }: PageProps<'/test
               what it answers.
             </p>
             {finished.map((subject) => (
-              <form key={subject.id} action={send}>
+              <MessageForm key={subject.id} action={send}>
                 <input type="hidden" name="subject" value={subject.id} />
                 <h3 id={subject.id}>
                   {subject.name} of <Money amount={subject.amount} currency={currency} />
@@ -168,7 +168,7 @@ export default async function TestPay({ params, searchParams }: PageProps<'/test
                       ),
                   )}
                 </Details>
-              </form>
+              </MessageForm>
             ))}
             {earlier.length > 0 && (
               <>

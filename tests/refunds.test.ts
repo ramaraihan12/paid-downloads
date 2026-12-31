@@ -198,6 +198,8 @@ test('the refund form takes an amount as people write it', async () => {
   for (const amount of ['2.51', '0', '-1', '1.005', '1e2', '', '99999999999']) {
     expect(await submit({ amount })).toBe(`/orders/${order.id}?refund=invalid`);
   }
+  // A typing mistake does not use up the visitor's limit.
+  expect(takeTokens).not.toHaveBeenCalled();
   expect(await submit({ request: 'not-a-uuid' })).toBe('not found');
   expect(await submit({ order: 'not-a-uuid' })).toBe('not found');
   expect(await run(refund(form({ order: order.id, request: randomUUID() })))).toBe('not found');
@@ -347,6 +349,9 @@ test('the provider counts for itself', async () => {
   const create = (amount: number, key: string = randomUUID(), of = order) =>
     testpay.createRefund({ key, paymentId: of.providerPaymentId!, amount });
   await expect(create(401)).rejects.toThrow(RefundRefusedError);
+  await expect(create(-100)).rejects.toMatchObject({
+    cause: { constraint_name: 'testpay_refunds_amount_positive' },
+  });
   await expect(create(100, randomUUID(), unpaid)).rejects.toThrow(RefundRefusedError);
 
   const results = await Promise.allSettled(Array.from({ length: 5 }, () => create(150)));

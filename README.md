@@ -33,7 +33,7 @@ The test payment page can also misbehave. On any order you can:
 - send a late "declined" after an approval;
 - send the wrong amount, or a forged signature.
 
-The page lists every message and what the shop answered. Repeated, forged and wrong messages change nothing. If the approval was lost, a late "declined" is the first thing the shop hears and it believes it, until the approval is sent again and wins.
+The page lists the last ten messages and what the shop answered. Repeated, forged and wrong messages change nothing. If the approval was lost, a late "declined" is the first thing the shop hears and it believes it, until the approval is sent again and wins.
 
 ![The test provider, with the messages it sent and what the shop answered](docs/provider.png)
 

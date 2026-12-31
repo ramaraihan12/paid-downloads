@@ -120,7 +120,10 @@ export const testpayRefunds = pgTable(
       .default('open'),
     createdAt: at('created_at').notNull().defaultNow(),
   },
-  (t) => [index('testpay_refunds_payment').on(t.paymentId, t.createdAt)],
+  (t) => [
+    index('testpay_refunds_payment').on(t.paymentId, t.createdAt),
+    check('testpay_refunds_amount_positive', sql`${t.amount} > 0`),
+  ],
 );
 
 // Every webhook the test provider sent or lost, and what the shop answered.

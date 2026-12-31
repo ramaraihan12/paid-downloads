@@ -1,5 +1,5 @@
 {
-  "id": "785b4435-46a0-4606-8d03-7ffa0f8d0afb",
+  "id": "fce5a97d-3702-4994-b439-741bd4eda624",
   "prevId": "a8321431-eab2-4530-ab35-83b47f18d085",
   "version": "7",
   "dialect": "postgresql",
@@ -575,7 +575,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "testpay_refunds_amount_positive": {
+          "name": "testpay_refunds_amount_positive",
+          "value": "\"testpay_refunds\".\"amount\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.webhook_events": {

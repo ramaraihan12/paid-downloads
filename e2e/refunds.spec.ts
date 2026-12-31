@@ -38,6 +38,9 @@ test('returns a part, keeps the download, then returns the rest', async ({ page 
 
   await expect(page.getByLabel(amount)).toHaveValue('2.50');
   await askRefund(page);
+  // The older messages must not pull a phone past the buttons.
+  await expect(page.getByRole('button', { name: 'Approve refund of $2.50' })).toBeInViewport();
+  await expect(page.getByRole('status')).not.toBeFocused();
   await answerRefund(page, 'Approve');
   await expect(heading(page)).toHaveText('This order is refunded');
 });
