@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -102,6 +104,18 @@ describe('a download link', () => {
     vi.spyOn(console, 'error').mockImplementationOnce(() => {});
     expect(await presignDownload('no-such-paper')).toBeUndefined();
   });
+
+  it('is given up on when storage accepts the connection and never answers', async () => {
+    const silent = createServer(() => {}).listen(0);
+    vi.stubEnv('S3_ENDPOINT', `http://localhost:${(silent.address() as AddressInfo).port}`);
+    vi.resetModules();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    const fresh = await import('@/lib/storage');
+    expect(await fresh.presignDownload('isometric')).toBeUndefined();
+    vi.unstubAllEnvs();
+    silent.closeAllConnections();
+    silent.close();
+  }, 10_000);
 
   it('is refused without its signature', async () => {
     const url = new URL(await linkTo('isometric'));

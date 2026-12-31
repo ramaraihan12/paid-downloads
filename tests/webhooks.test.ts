@@ -7,7 +7,7 @@ import { db } from '@/lib/db';
 import { orders, testpayPayments, webhookEvents } from '@/lib/db/schema';
 import { createOrder, listOrders } from '@/lib/orders';
 import type { PaymentEvent } from '@/lib/payments/provider';
-import { settleTestPayment } from '@/lib/payments/testpay';
+import { getTestPayment, settleTestPayment } from '@/lib/payments/testpay';
 
 const DAY = 24 * 60 * 60 * 1000;
 const random = () => randomBytes(16).toString('hex');
@@ -49,8 +49,8 @@ function signature(body: string, timestamp = nowInSeconds(), secret = process.en
   return `t=${timestamp},v1=${v1}`;
 }
 
-function post(body: string, header: string | undefined = signature(body)) {
-  const headers = new Headers(header === undefined ? {} : { 'testpay-signature': header });
+function post(body: string, header = signature(body)) {
+  const headers = { 'testpay-signature': header };
   return POST(
     new Request('http://shop.test/api/webhooks/testpay', { method: 'POST', headers, body }),
   );
@@ -213,7 +213,10 @@ test('the first outcome of a test payment sticks, and settling again resends the
   expect(await settleTestPayment(paymentId, 'succeeded')).toEqual(failed);
   expect((await order()).status).toBe('failed');
   expect(bodies[1]).toBe(bodies[0]);
-  expect(await settleTestPayment('pay_unknown', 'succeeded')).toBeUndefined();
+  expect(await settleTestPayment(`pay_${'x'.repeat(22)}`, 'succeeded')).toBeUndefined();
+  // Postgres refuses a null byte with an error, which would be a 500 instead of a 404.
+  expect(await settleTestPayment('pay_\0', 'succeeded')).toBeUndefined();
+  expect(await getTestPayment('pay_\0')).toBeUndefined();
 });
 
 test('opposite answers at the same time send one event', async () => {

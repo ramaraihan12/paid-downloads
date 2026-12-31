@@ -9,7 +9,12 @@ export function s3Client(prefix: '' | 'PUBLISH_' = ''): S3Client {
     region: env('S3_REGION'),
     forcePathStyle: true,
     maxAttempts: 2,
-    requestHandler: { connectionTimeout: 3_000, requestTimeout: 5_000 },
+    // Without the last option the SDK only logs a warning when time runs out, and keeps waiting.
+    requestHandler: {
+      connectionTimeout: 3_000,
+      requestTimeout: 3_000,
+      throwOnRequestTimeout: true,
+    },
     // The SDK's default checksum headers are not supported by every S3-compatible server.
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',

@@ -8,6 +8,7 @@ import { InvalidSignatureError, type PaymentEvent, type PaymentProvider } from '
 export type TestPayment = typeof testpayPayments.$inferSelect;
 
 const TOLERANCE_SECONDS = 300;
+const PAYMENT_ID = /^pay_[\w-]{22}$/;
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -40,6 +41,7 @@ export const testpay: PaymentProvider = {
 };
 
 export async function getTestPayment(id: string): Promise<TestPayment | undefined> {
+  if (!PAYMENT_ID.test(id)) return undefined;
   const [payment] = await db.select().from(testpayPayments).where(eq(testpayPayments.id, id));
   return payment;
 }
@@ -49,6 +51,7 @@ export async function settleTestPayment(
   id: string,
   outcome: 'succeeded' | 'failed',
 ): Promise<{ reference: string; delivered: boolean } | undefined> {
+  if (!PAYMENT_ID.test(id)) return undefined;
   const [settled] = await db
     .update(testpayPayments)
     .set({ status: outcome })
