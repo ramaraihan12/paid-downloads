@@ -57,6 +57,18 @@ export async function getOrder(id: string, sessionHash: string): Promise<Order |
   return order;
 }
 
+/** Does not check whose order it is, so call it only for a verified event. */
+export async function findOrderByPayment(
+  provider: string,
+  paymentId: string,
+): Promise<Order | undefined> {
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.provider, provider), eq(orders.providerPaymentId, paymentId)));
+  return order;
+}
+
 export function listOrders(sessionHash: string): Promise<Order[]> {
   return db
     .select()

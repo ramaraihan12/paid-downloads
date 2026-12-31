@@ -7,6 +7,7 @@ test('buys a paper and downloads the file', async ({ page }) => {
 
   await buy(page);
   await expect(heading(page)).toHaveText('Your paper is ready');
+  await expect(page.getByText('Your copy has this order number')).toBeVisible();
   await expectPdf(page, () => page.getByRole('link', { name: 'Download PDF' }).click());
 
   await page.goto(`${page.url()}?unavailable=1`);

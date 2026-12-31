@@ -11,8 +11,8 @@ const limits = {
   buy: { visitorPerHour: 10, shopPerDay: 500 },
   settle: { visitorPerHour: 30, shopPerDay: Infinity },
   refund: { visitorPerHour: 20, shopPerDay: 500 },
-  // Each one costs the bucket at least two reads, and its free allowance is 2,500 a day.
-  download: { visitorPerHour: 30, shopPerDay: 1200 },
+  // At least two reads of the bucket each, and a purchase is one more. 2,500 a day are free.
+  download: { visitorPerHour: 30, shopPerDay: 900 },
 };
 
 export async function takeTokens(headers: Headers, action: keyof typeof limits): Promise<boolean> {

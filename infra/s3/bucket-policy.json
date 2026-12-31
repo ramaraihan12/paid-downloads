@@ -9,6 +9,13 @@
       "Resource": "arn:aws:s3:::paid-downloads/products/*"
     },
     {
+      "Sid": "AppKeepsCopies",
+      "Effect": "Allow",
+      "Principal": "copies",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::paid-downloads/copies/*"
+    },
+    {
       "Sid": "PublisherWritesProducts",
       "Effect": "Allow",
       "Principal": "publisher",

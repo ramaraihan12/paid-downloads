@@ -63,10 +63,14 @@ test('has no accessibility violations before and after a declined payment', asyn
 });
 
 test('has no accessibility violations from payment to refund', async ({ page }) => {
-  // Eight states, each measured twice.
+  // Nine states, each measured twice.
   test.slow();
   await buy(page);
   const order = page.url();
+  await check(page, 'Your paper is ready');
+
+  await page.goto(`${order}?preparing=1`);
+  await expect(page.getByRole('status')).toHaveText(/^Your copy is still being made\./);
   await check(page, 'Your paper is ready');
 
   await page.getByLabel(/^Amount in /).fill('9');

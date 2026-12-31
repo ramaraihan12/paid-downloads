@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type Download, type Locator, type Page } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 
 export { expect };
 
@@ -35,10 +36,17 @@ export async function answerRefund(page: Page, answer: 'Approve' | 'Refuse') {
   await page.waitForURL(/\/orders\//);
 }
 
+/** Call it on the page of the order, whose number has to be in the file. */
 export async function expectPdf(page: Page, open: () => Promise<void>) {
-  const [download] = await Promise.all([page.waitForEvent('download'), open()]);
+  const order = new URL(page.url()).pathname.split('/').pop();
+  let download!: Download;
+  // On AWS the first click can come before the copy is made, and the page says to try again.
+  await expect(async () => {
+    [download] = await Promise.all([page.waitForEvent('download', { timeout: 5_000 }), open()]);
+  }).toPass();
   expect(download.suggestedFilename()).toBe('isometric.pdf');
-  expect((await readFile(await download.path())).subarray(0, 4).toString()).toBe('%PDF');
+  const file = await PDFDocument.load(await readFile(await download.path()));
+  expect(file.getSubject()).toBe(`Order ${order}`);
 }
 
 export async function tabTo(page: Page, target: Locator, stops = 30) {
