@@ -25,10 +25,11 @@ const publisher = s3Client('PUBLISH_');
 const linkTo = async (slug: string) => (await presignDownload(slug))!;
 const forbidden = { $metadata: { httpStatusCode: 403 } };
 
-async function expectDenied(url: string | URL, reason: string) {
+// versitygw answers 403 to every bad link. Backblaze B2 answers 401 to unsigned and expired ones.
+async function expectDenied(url: string | URL, reason: RegExp) {
   const response = await fetch(url);
-  expect(response.status).toBe(403);
-  expect(await response.text()).toContain(reason);
+  expect([401, 403]).toContain(response.status);
+  expect(await response.text()).toMatch(reason);
 }
 
 // Without a real object there, a 403 outside products/ could just mean "missing".
@@ -120,7 +121,7 @@ describe('a download link', () => {
   it('is refused without its signature', async () => {
     const url = new URL(await linkTo('isometric'));
     url.search = '';
-    await expectDenied(url, 'AccessDenied');
+    await expectDenied(url, /AccessDenied|UnauthorizedAccess/);
   });
 
   it('is refused with a changed signature', async () => {
@@ -130,12 +131,12 @@ describe('a download link', () => {
       'X-Amz-Signature',
       (signature.startsWith('0') ? '1' : '0') + signature.slice(1),
     );
-    await expectDenied(url, 'SignatureDoesNotMatch');
+    await expectDenied(url, /SignatureDoesNotMatch/);
   });
 
   it('is refused for a different file', async () => {
     const url = await linkTo('isometric');
-    await expectDenied(url.replace('isometric', 'hexagon'), 'SignatureDoesNotMatch');
+    await expectDenied(url.replace('isometric', 'hexagon'), /SignatureDoesNotMatch/);
   });
 
   it('is refused once it has expired', async () => {
@@ -143,7 +144,7 @@ describe('a download link', () => {
     const signingDate = new Date(Date.now() - 90_000);
     await expectDenied(
       await getSignedUrl(app, command, { expiresIn: 60, signingDate }),
-      'Request has expired',
+      /Request has expired/,
     );
   });
 });
