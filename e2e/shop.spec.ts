@@ -1,27 +1,12 @@
-import { readFile } from 'node:fs/promises';
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-async function buy(page: Page, answer: RegExp = /^Pay /) {
-  await page.goto('/usd/papers/isometric');
-  await page.getByRole('button', { name: 'Buy for $4.00' }).click();
-  await expect(page.getByText('Test mode. No card, no real money.')).toBeVisible();
-  await page.getByRole('button', { name: answer }).click();
-  await page.waitForURL(/\/orders\/[0-9a-f-]{36}$/);
-}
-
-async function expectPdf(page: Page, open: () => Promise<void>) {
-  const [download] = await Promise.all([page.waitForEvent('download'), open()]);
-  expect(download.suggestedFilename()).toBe('isometric.pdf');
-  expect((await readFile(await download.path())).subarray(0, 4).toString()).toBe('%PDF');
-}
+import { buy, expect, expectFits, expectPdf, heading, tabTo, test } from './visitor';
 
 test('buys a paper and downloads the file', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Isometric grid' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Isometric grid');
+  await expect(heading(page)).toHaveText('Isometric grid');
 
   await buy(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your paper is ready');
+  await expect(heading(page)).toHaveText('Your paper is ready');
   await expectPdf(page, () => page.getByRole('link', { name: 'Download PDF' }).click());
 
   await page.goto(`${page.url()}?unavailable=1`);
@@ -32,31 +17,22 @@ test('buys a paper and downloads the file', async ({ page }) => {
 });
 
 test('works with the keyboard alone', async ({ page }) => {
-  const tabTo = async (target: Locator) => {
-    for (let i = 0; i < 30; i++) {
-      await page.keyboard.press('Tab');
-      if (await target.evaluate((element) => element === document.activeElement)) return;
-    }
-    throw new Error('Tab never reached the element');
-  };
-
   await page.goto('/usd');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await tabTo(page, page.getByRole('link', { name: 'Skip to content' }), 1);
   await page.keyboard.press('Enter');
-  await tabTo(page.getByRole('link', { name: 'Isometric grid' }));
+  await tabTo(page, page.getByRole('link', { name: 'Isometric grid' }));
   await page.keyboard.press('Enter');
   await page.waitForURL('/usd/papers/isometric');
 
-  await tabTo(page.getByRole('button', { name: 'Buy for $4.00' }));
+  await tabTo(page, page.getByRole('button', { name: 'Buy for $4.00' }));
   await page.keyboard.press('Enter');
   await page.waitForURL(/\/testpay\//);
 
-  await tabTo(page.getByRole('button', { name: 'Pay $4.00' }));
+  await tabTo(page, page.getByRole('button', { name: 'Pay $4.00' }));
   await page.keyboard.press('Enter');
   await page.waitForURL(/\/orders\//);
 
-  await tabTo(page.getByRole('link', { name: 'Download PDF' }));
+  await tabTo(page, page.getByRole('link', { name: 'Download PDF' }));
   await expectPdf(page, () => page.keyboard.press('Enter'));
 });
 
@@ -69,11 +45,11 @@ test('shows yen without decimals', async ({ page }) => {
 
 test('offers no download after a declined payment', async ({ page }) => {
   await buy(page, /^Decline/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The payment was declined');
+  await expect(heading(page)).toHaveText('The payment was declined');
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0);
 
   await page.goto(`${page.url()}/download`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The payment was declined');
+  await expect(heading(page)).toHaveText('The payment was declined');
 });
 
 test('hides an order from every other browser', async ({ page, browser }) => {
@@ -89,17 +65,19 @@ test('hides an order from every other browser', async ({ page, browser }) => {
 });
 
 test('offers to send the result again when the shop missed it', async ({ page }) => {
-  await page.goto('/usd/papers/isometric');
-  await page.getByRole('button', { name: 'Buy for $4.00' }).click();
+  await buy(page);
+  const order = page.url();
+  await page.getByRole('link', { name: 'Open the test provider' }).click();
   await page.waitForURL(/\/testpay\//);
-  const payment = page.url();
-  await page.getByRole('button', { name: 'Pay $4.00' }).click();
-  await page.waitForURL(/\/orders\//);
 
-  await page.goto(`${payment}?undelivered=1`);
+  await page.goto(`${page.url()}?undelivered=1`);
   await expect(page.getByText('The shop did not confirm this result')).toBeVisible();
-  await page.getByRole('button', { name: 'Send the result again' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your paper is ready');
+  await page.getByRole('button', { name: 'Send it again' }).click();
+  await page.waitForURL(/\/testpay\/[^?]+$/);
+  await expect(page.getByText('The shop did not confirm this result')).toHaveCount(0);
+
+  await page.goto(order);
+  await expect(heading(page)).toHaveText('Your paper is ready');
 });
 
 test.describe('in another time zone', () => {
@@ -126,9 +104,7 @@ test.describe('without JavaScript', () => {
 
 for (const path of ['/usd', '/usd/papers/log-log', '/orders', '/limit', '/nowhere']) {
   test(`fits a 360 px screen: ${path}`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    await expectFits(page);
   });
 }
