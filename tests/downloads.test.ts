@@ -3,7 +3,6 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { GET } from '@/app/orders/[id]/download/route';
 import { papers } from '@/lib/catalog';
 import { applyPaymentEvent, createOrder, listOrders } from '@/lib/orders';
-import type { PaymentEvent } from '@/lib/payments/provider';
 import { takeTokens } from '@/lib/rate-limit';
 import { presignDownload } from '@/lib/storage';
 
@@ -35,7 +34,7 @@ const download = (id: string) =>
     params: Promise.resolve({ id }),
   });
 
-async function newOrder(type?: PaymentEvent['type']) {
+async function newOrder(type?: 'payment.succeeded' | 'payment.failed') {
   const sessionHash = createHash('sha256').update(browser.session!).digest('hex');
   await createOrder({ sessionHash, paper: papers[1]!, currency: 'USD' });
   const { id, providerPaymentId, amount, currency } = (await listOrders(sessionHash))[0]!;

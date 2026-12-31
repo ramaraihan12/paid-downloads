@@ -71,6 +71,7 @@ body {
 
 h1,
 h2,
+h3,
 p,
 ul,
 dl,
@@ -89,7 +90,8 @@ ul {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   font-family: var(--font-label), sans-serif;
   font-weight: 600;
   line-height: 1.1;

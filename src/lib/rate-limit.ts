@@ -10,6 +10,7 @@ const DAY = 24 * HOUR;
 const limits = {
   buy: { visitorPerHour: 10, shopPerDay: 500 },
   settle: { visitorPerHour: 30, shopPerDay: Infinity },
+  refund: { visitorPerHour: 20, shopPerDay: 500 },
   // Each one costs the bucket at least two reads, and its free allowance is 2,500 a day.
   download: { visitorPerHour: 30, shopPerDay: 1200 },
 };

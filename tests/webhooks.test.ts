@@ -7,7 +7,7 @@ import { db } from '@/lib/db';
 import { orders, testpayPayments, webhookEvents } from '@/lib/db/schema';
 import { createOrder, listOrders } from '@/lib/orders';
 import type { PaymentEvent } from '@/lib/payments/provider';
-import { getTestPayment, settleTestPayment } from '@/lib/payments/testpay';
+import { getTestPayment, settleTestSubject } from '@/lib/payments/testpay';
 
 const DAY = 24 * 60 * 60 * 1000;
 const random = () => randomBytes(16).toString('hex');
@@ -32,7 +32,9 @@ async function order() {
   return found!;
 }
 
-function event(overrides: Partial<PaymentEvent> = {}): PaymentEvent {
+type AboutPayment = Extract<PaymentEvent, { type: 'payment.succeeded' | 'payment.failed' }>;
+
+function event(overrides: Partial<AboutPayment> = {}): PaymentEvent {
   return {
     id: `evt_${random()}`,
     type: 'payment.succeeded',
@@ -188,7 +190,7 @@ test('a body over 16 KB is refused even when the signature is right', async () =
 
 test('an event that could not be delivered for three days still applies', async () => {
   vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
-  expect(await settleTestPayment(paymentId, 'succeeded')).toMatchObject({ delivered: false });
+  expect(await settleTestSubject(paymentId, 'succeeded')).toMatchObject({ delivered: false });
   expect((await order()).status).toBe('pending');
 
   const createdAt = new Date(Date.now() - 3 * DAY);
@@ -196,7 +198,7 @@ test('an event that could not be delivered for three days still applies', async 
   await db.update(testpayPayments).set({ createdAt }).where(eq(testpayPayments.id, paymentId));
 
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => POST(new Request(url, init)));
-  expect(await settleTestPayment(paymentId, 'succeeded')).toMatchObject({ delivered: true });
+  expect(await settleTestSubject(paymentId, 'succeeded')).toMatchObject({ delivered: true });
   expect((await order()).status).toBe('paid');
 });
 
@@ -208,14 +210,14 @@ test('the first outcome of a test payment sticks, and settling again resends the
     return POST(new Request(url, init));
   });
   const { id } = await order();
-  const failed = { reference: id, delivered: true };
-  expect(await settleTestPayment(paymentId, 'failed')).toEqual(failed);
-  expect(await settleTestPayment(paymentId, 'succeeded')).toEqual(failed);
+  const failed = { reference: id, paymentId, delivered: true };
+  expect(await settleTestSubject(paymentId, 'failed')).toEqual(failed);
+  expect(await settleTestSubject(paymentId, 'succeeded')).toEqual(failed);
   expect((await order()).status).toBe('failed');
   expect(bodies[1]).toBe(bodies[0]);
-  expect(await settleTestPayment(`pay_${'x'.repeat(22)}`, 'succeeded')).toBeUndefined();
+  expect(await settleTestSubject(`pay_${'x'.repeat(22)}`, 'succeeded')).toBeUndefined();
   // Postgres refuses a null byte with an error, which would be a 500 instead of a 404.
-  expect(await settleTestPayment('pay_\0', 'succeeded')).toBeUndefined();
+  expect(await settleTestSubject('pay_\0', 'succeeded')).toBeUndefined();
   expect(await getTestPayment('pay_\0')).toBeUndefined();
 });
 
@@ -226,8 +228,8 @@ test('opposite answers at the same time send one event', async () => {
     return POST(new Request(url, init));
   });
   await Promise.all([
-    settleTestPayment(paymentId, 'succeeded'),
-    settleTestPayment(paymentId, 'failed'),
+    settleTestSubject(paymentId, 'succeeded'),
+    settleTestSubject(paymentId, 'failed'),
   ]);
   expect(bodies.size).toBe(1);
 });

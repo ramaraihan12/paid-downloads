@@ -75,7 +75,7 @@ test('buying and paying leads to a paid order at the catalogue price', async () 
   const [order] = await listOrders((await readSession())!);
   expect(order).toMatchObject({ paperSlug: 'log-log', amount: 750, status: 'pending' });
 
-  const paid = await run(settle(form({ payment: paymentId, outcome: 'succeeded' })));
+  const paid = await run(settle(form({ subject: paymentId, outcome: 'succeeded' })));
   expect(paid).toBe(`redirect: /orders/${order!.id}`);
   expect((await getOrder(order!.id, order!.sessionHash))?.status).toBe('paid');
 });
@@ -107,16 +107,16 @@ test('unknown papers, currencies, payments and outcomes are not found', async ()
 
   const { providerPaymentId } = await newOrder(randomUUID());
   const payment = providerPaymentId!;
-  expect(await run(settle(form({ payment, outcome: 'open' })))).toBe('not found');
+  expect(await run(settle(form({ subject: payment, outcome: 'open' })))).toBe('not found');
   expect((await getTestPayment(payment))?.status).toBe('open');
-  const unknown = form({ payment: 'pay_unknown', outcome: 'succeeded' });
+  const unknown = form({ subject: 'pay_unknown', outcome: 'succeeded' });
   expect(await run(settle(unknown))).toBe('not found');
 });
 
 test('a webhook that does not arrive sends the visitor back to the payment', async () => {
   vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }));
   const { providerPaymentId: payment } = await newOrder(randomUUID());
-  expect(await run(settle(form({ payment: payment!, outcome: 'succeeded' })))).toBe(
+  expect(await run(settle(form({ subject: payment!, outcome: 'succeeded' })))).toBe(
     `redirect: /testpay/${payment}?undelivered=1`,
   );
 });
@@ -124,7 +124,7 @@ test('a webhook that does not arrive sends the visitor back to the payment', asy
 test('a visitor over the limit goes to the limit page and nothing is settled', async () => {
   const { providerPaymentId: payment } = await newOrder(randomUUID());
   for (let i = 0; i < 30; i++) await takeTokens(request.headers, 'settle');
-  expect(await run(settle(form({ payment: payment!, outcome: 'succeeded' })))).toBe(
+  expect(await run(settle(form({ subject: payment!, outcome: 'succeeded' })))).toBe(
     'redirect: /limit',
   );
   expect((await getTestPayment(payment!))?.status).toBe('open');
