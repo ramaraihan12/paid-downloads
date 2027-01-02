@@ -38,6 +38,12 @@ The page lists the last ten messages and what the shop answered. Repeated, forge
 
 ![The test provider, with the messages it sent and what the shop answered](docs/provider.png)
 
+## The AWS version
+
+The live demo does not use AWS, and this part has not been deployed yet. `infra/aws` has Terraform code for a version where the files sit in S3 and the background job goes through an SQS queue to a Lambda function. The function runs the same code that makes the copies in the app.
+
+CI installs all of it on [moto](https://github.com/getmoto/moto), an emulator of AWS, sends a job through the queue, downloads the copy, removes everything and installs it again. An emulator cannot prove everything. [docs/aws.md](docs/aws.md) lists what it leaves open, along with the permissions of each role and the steps to install and close the environment.
+
 ## Run it
 
 You need Node 24, pnpm and Docker.
@@ -62,6 +68,7 @@ pnpm test:e2e                   # needs pnpm build; the first time also pnpm exe
 - The webhook tests run against Postgres and send duplicate, simultaneous, late, out-of-order, replayed and tampered events.
 - The refund tests ask for too much, for the same refund twice, for several at the same moment and for someone else's order. They also break the connection between the shop and the provider, and pick the refund up again.
 - The storage tests try what each key must not be able to do: write, delete or read outside its prefix, and use a link that is expired, altered or meant for another file. The S3 server is [versitygw](https://github.com/versity/versitygw), with the policy in `infra/s3/bucket-policy.json`.
+- The Terraform tests check what each role may do and who may use it. `infra/aws/emulator.sh` is the emulator run from CI.
 - The browser tests buy, decline, download and refund in Chromium, Firefox and WebKit, on desktop and phone screens, also with only the keyboard and with JavaScript off. They run axe on every page and check the colour contrast of text against WCAG AA.
 
 ## What it does not do
@@ -75,7 +82,7 @@ pnpm test:e2e                   # needs pnpm build; the first time also pnpm exe
 
 ## Stack
 
-TypeScript, Next.js 16 and React 19, Postgres 17 with Drizzle ORM, S3-compatible storage, Vitest, Playwright, axe-core, Docker Compose and GitHub Actions.
+TypeScript, Next.js 16 and React 19, Postgres 17 with Drizzle ORM, S3-compatible storage, Terraform, Vitest, Playwright, axe-core, Docker Compose and GitHub Actions.
 
 ## License
 
