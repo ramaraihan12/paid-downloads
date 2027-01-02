@@ -1,4 +1,6 @@
-import { applyPaymentEvent, UnknownPaymentError } from '@/lib/orders';
+import { after } from 'next/server';
+import { requestCopy } from '@/lib/copy-queue';
+import { applyPaymentEvent, findOrderByPayment, UnknownPaymentError } from '@/lib/orders';
 import { InvalidSignatureError } from '@/lib/payments/provider';
 import { testpay } from '@/lib/payments/testpay';
 
@@ -9,7 +11,11 @@ export async function POST(request: Request): Promise<Response> {
   if (body === undefined) return new Response('Body too large', { status: 413 });
   try {
     const event = await testpay.verifyWebhook(body, request.headers);
-    return Response.json({ outcome: await applyPaymentEvent('testpay', event) });
+    const outcome = await applyPaymentEvent('testpay', event);
+    if (event.type === 'payment.succeeded' && outcome === 'applied') {
+      after(() => prepareCopy(event.paymentId));
+    }
+    return Response.json({ outcome });
   } catch (error) {
     if (error instanceof InvalidSignatureError) {
       return new Response('Invalid signature', { status: 400 });
@@ -19,6 +25,16 @@ export async function POST(request: Request): Promise<Response> {
       return new Response('Unknown payment', { status: 404 });
     }
     throw error;
+  }
+}
+
+/** A copy that fails here is made when the buyer downloads it, so nothing is lost. */
+async function prepareCopy(paymentId: string): Promise<void> {
+  try {
+    const order = await findOrderByPayment('testpay', paymentId);
+    if (order) await requestCopy({ orderId: order.id, paper: order.paperSlug });
+  } catch (error) {
+    console.error('no personal copy yet:', error instanceof Error ? error.name : error);
   }
 }
 

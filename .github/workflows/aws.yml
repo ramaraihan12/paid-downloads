@@ -1,0 +1,130 @@
+# Installs or removes the AWS environment in infra/aws/shop. Only started by hand; see docs/aws.md.
+name: aws
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the AWS environment
+        type: choice
+        options: [deploy, destroy]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws
+  cancel-in-progress: false
+
+jobs:
+  # Code from npm runs here, without access to AWS. The next job only uploads what it made.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:aws
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+  terraform:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/aws/shop
+    env:
+      TF_IN_AUTOMATION: 1
+      TF_INPUT: 0
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/paid-downloads-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: terraform init
+        env:
+          STATE_BUCKET: paid-downloads-state-${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          terraform init -lockfile=readonly \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$TF_VAR_region"
+      - if: inputs.action == 'deploy'
+        run: terraform plan -out=shop.tfplan
+      - if: inputs.action == 'deploy'
+        run: terraform apply shop.tfplan
+      # Exits with 2, and fails, when AWS does not match the configuration right after the deploy.
+      - if: inputs.action == 'deploy'
+        run: terraform plan -detailed-exitcode
+      - if: inputs.action == 'destroy'
+        run: terraform destroy -auto-approve
+
+  # Uses the environment as the shop does, with the shop's role.
+  check:
+    needs: terraform
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: aws-check
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # The first four only work inside this job. There is no S3_ENDPOINT, which is what makes it AWS.
+      APP_URL: http://localhost:3020
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5434/paid_downloads
+      TESTPAY_SECRET: local-testpay-secret
+      RATE_LIMIT_SECRET: local-rate-limit-secret
+      S3_BUCKET: paid-downloads-files-${{ secrets.AWS_ACCOUNT_ID }}
+      STATE_BUCKET: paid-downloads-state-${{ secrets.AWS_ACCOUNT_ID }}
+      COPIES_QUEUE_URL: https://sqs.${{ vars.AWS_REGION }}.amazonaws.com/${{ secrets.AWS_ACCOUNT_ID }}/paid-downloads-copies
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose up -d --wait postgres
+      - run: pnpm db:migrate
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/paid-downloads-shop
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - run: pnpm exec vitest run tests/aws.test.ts
+      - run: pnpm exec playwright test e2e/shop.spec.ts --project=desktop --grep "buys a paper and downloads the file"

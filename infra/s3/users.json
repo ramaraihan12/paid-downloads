@@ -1,6 +1,7 @@
 {
   "accessAccounts": {
     "app": { "access": "app", "secret": "local-app-secret", "role": "user" },
+    "copies": { "access": "copies", "secret": "local-copies-secret", "role": "user" },
     "publisher": { "access": "publisher", "secret": "local-publisher-secret", "role": "user" }
   }
 }

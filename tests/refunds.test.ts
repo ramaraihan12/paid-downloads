@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { after } from 'next/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { refund, send, settle } from '@/app/actions';
 import { POST } from '@/app/api/webhooks/testpay/route';
@@ -56,7 +57,10 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-vi.mock('@/lib/storage', () => ({ presignDownload: async () => 'https://files.test/signed' }));
+vi.mock('@/lib/storage', () => ({ presignCopy: async () => 'https://files.test/signed' }));
+
+// The real one only works inside a request that Next.js handles.
+vi.mock('next/server', () => ({ after: vi.fn() }));
 
 // The real limiter, watched. Running it dry here would eat into the shop's shared daily count.
 vi.mock('@/lib/rate-limit', { spy: true });
@@ -181,6 +185,8 @@ test('an order can be refunded in parts until nothing is left', async () => {
   await settleTestSubject(second.providerRefundId!, 'succeeded');
   expect(await state(order)).toBe('refunded');
   expect(await ask(order, 1)).toBe('invalid');
+  // The payment asked for the personal copy. The refunds ask for nothing.
+  expect(after).toHaveBeenCalledTimes(1);
   await expectTotals(order, { pending: 0, refunded: 400 });
   expect((await listRefunds(order.id)).map(({ id }) => id)).toEqual([first.id, second.id]);
 });

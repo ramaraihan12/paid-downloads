@@ -64,7 +64,7 @@ test('the visitor limit starts over after an hour, and actions are counted apart
 test.each([
   ['buy', 500],
   ['refund', 500],
-  ['download', 1200],
+  ['download', 900],
 ] as const)('the whole shop stops at its daily limit for %s', async (action, limit) => {
   await takeTokens(from(randomUUID()), action);
   await db

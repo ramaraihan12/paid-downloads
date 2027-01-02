@@ -1,7 +1,7 @@
 import type { Paper } from './catalog';
 import { drawPaper, sizes, type Size } from './paper';
 
-const pointsPerMm = 72 / 25.4;
+export const pointsPerMm = 72 / 25.4;
 const points = (mm: number) => Number((mm * pointsPerMm).toFixed(4));
 
 function rgb(hex: string): string {

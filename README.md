@@ -17,7 +17,8 @@ No real money moves. Payments run against a built-in test provider that has no c
 - **Order of events.** Received money wins. A failure that arrives after a payment is ignored, and a payment that arrives after a failure still marks the order as paid. An event with the wrong amount or currency is recorded and changes nothing.
 - **Refunds.** A visitor can refund their own order, all at once or in parts. The shop first sets the amount aside in a transaction with the order row locked, and only then asks the provider. A webhook brings the answer. Requests that arrive together cannot add up to more than the price, and a check constraint in Postgres refuses it as well. Each form carries its own id, so sending it twice asks for one refund, and a request that broke off halfway can be repeated.
 - **Access.** The download closes as soon as the whole price is refunded or on its way back, and opens again if the refund is refused. A partial refund leaves it open. A link that was already signed keeps working until its 60 seconds are over.
-- **Files.** The PDFs sit in a private S3-compatible bucket (Backblaze B2 for the demo). The app holds a key that can read `products/` and nothing else, and uses it to sign a link for one file. A second key can upload to `products/`, and the app never uses it.
+- **Personal copies.** Buyers never get the original file. Once a payment arrives, a background job stamps the order number on every page and saves the result as that buyer's own copy. The webhook does not wait for the job, and a job that fails cannot undo a payment: if the copy is missing when the buyer downloads it, it is made then. Making it twice gives the same bytes.
+- **Files.** The PDFs sit in a private S3-compatible bucket (Backblaze B2 for the demo). Each key does one job. One only reads the originals in `products/`. One keeps the copies in `copies/` and signs the link for a download. A third uploads the originals, and the app never uses it.
 - **Money.** Amounts are integers in the smallest unit of the currency, so $4.00 is stored as 400 and ¥600 as 600. Prices are set per currency, not converted. Prices and times are shown the way the buyer's browser formats them, in the buyer's time zone.
 - **Visitors.** There are no accounts and no email field. A random cookie ties orders to a browser, and the database only stores its hash. Someone else's order answers 404, like an order that does not exist.
 - **Limits.** Purchases, payments, refunds and downloads are limited per visitor each hour, and all but payments also for the whole shop each day. The counters live in Postgres under a keyed hash of the IP address, never the address. Orders are deleted after 30 days, during later purchases, so nothing runs on a schedule.
@@ -36,6 +37,12 @@ The test payment page can also misbehave. On any order you can:
 The page lists the last ten messages and what the shop answered. Repeated, forged and wrong messages change nothing. If the approval was lost, a late "declined" is the first thing the shop hears and it believes it, until the approval is sent again and wins.
 
 ![The test provider, with the messages it sent and what the shop answered](docs/provider.png)
+
+## The AWS version
+
+The live demo does not use AWS, and this part has not been deployed yet. `infra/aws` has Terraform code for a version where the files sit in S3 and the background job goes through an SQS queue to a Lambda function. The function runs the same code that makes the copies in the app.
+
+CI installs all of it on [moto](https://github.com/getmoto/moto), an emulator of AWS, sends a job through the queue, downloads the copy, removes everything and installs it again. An emulator cannot prove everything. [docs/aws.md](docs/aws.md) lists what it leaves open, along with the permissions of each role and the steps to install and close the environment.
 
 ## Run it
 
@@ -61,6 +68,7 @@ pnpm test:e2e                   # needs pnpm build; the first time also pnpm exe
 - The webhook tests run against Postgres and send duplicate, simultaneous, late, out-of-order, replayed and tampered events.
 - The refund tests ask for too much, for the same refund twice, for several at the same moment and for someone else's order. They also break the connection between the shop and the provider, and pick the refund up again.
 - The storage tests try what each key must not be able to do: write, delete or read outside its prefix, and use a link that is expired, altered or meant for another file. The S3 server is [versitygw](https://github.com/versity/versitygw), with the policy in `infra/s3/bucket-policy.json`.
+- The Terraform tests check what each role may do and who may use it. `infra/aws/emulator.sh` is the emulator run from CI.
 - The browser tests buy, decline, download and refund in Chromium, Firefox and WebKit, on desktop and phone screens, also with only the keyboard and with JavaScript off. They run axe on every page and check the colour contrast of text against WCAG AA.
 
 ## What it does not do
@@ -68,13 +76,13 @@ pnpm test:e2e                   # needs pnpm build; the first time also pnpm exe
 - Take real payments. A real provider has to implement the three functions in `src/lib/payments/provider.ts`, and there is no such implementation yet.
 - Decide who deserves a refund. Visitors refund their own orders here, even after downloading the file. A real shop would put a person or a rule in between.
 - Take a file back. A full refund stops new links, but a PDF that was already downloaded stays with the buyer.
-- Stop sharing. A signed link works for anyone, any number of times, until its 60 seconds are over. The PDF itself has no protection.
+- Stop sharing. A signed link works for anyone, any number of times, until its 60 seconds are over. The order number on the pages shows where a copy came from, and it can be removed.
 - Prove that everyone can use it. The automated accessibility checks only find what a tool can measure, and nobody has tested the shop with a screen reader yet.
 - Send email. Clearing the browser's cookies loses the order.
 
 ## Stack
 
-TypeScript, Next.js 16 and React 19, Postgres 17 with Drizzle ORM, S3-compatible storage, Vitest, Playwright, axe-core, Docker Compose and GitHub Actions.
+TypeScript, Next.js 16 and React 19, Postgres 17 with Drizzle ORM, S3-compatible storage, Terraform, Vitest, Playwright, axe-core, Docker Compose and GitHub Actions.
 
 ## License
 

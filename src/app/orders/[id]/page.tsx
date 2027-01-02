@@ -26,7 +26,10 @@ const headings = {
 const refundStatuses = { pending: 'Waiting', succeeded: 'Returned', failed: 'Refused' };
 
 export default async function OrderPage({ params, searchParams }: PageProps<'/orders/[id]'>) {
-  const [{ id }, { unavailable, refund: refundError }] = await Promise.all([params, searchParams]);
+  const [{ id }, { unavailable, preparing, refund: refundError }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const session = await readSession();
   const order = session && (await getOrder(id, session));
   if (!order) notFound();
@@ -87,11 +90,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<'/or
                   minutes.
                 </p>
               )}
+              {preparing && (
+                <p role="status">Your copy is still being made. Try again in a few seconds.</p>
+              )}
               {/* A Link would prefetch the file and spend one of the visitor's downloads. */}
               <a className={sheet.primary} href={`/orders/${order.id}/download`}>
                 Download PDF
               </a>
               <p>The link works for 60 seconds. Come back here for a new one.</p>
+              <p>Your copy has this order number at the bottom of each page.</p>
             </>
           )}
           {state === 'pending' && order.checkoutUrl && (

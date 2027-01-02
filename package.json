@@ -21,13 +21,16 @@
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "s3:local": "tsx --env-file-if-exists=.env scripts/local-bucket.ts",
     "files:publish": "tsx --env-file-if-exists=.env scripts/publish-files.ts",
+    "build:aws": "tsx scripts/build-aws.ts",
     "setup:local": "pnpm db:migrate && pnpm s3:local && pnpm files:publish"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1200.0",
+    "@aws-sdk/client-sqs": "3.1200.0",
     "@aws-sdk/s3-request-presigner": "3.1200.0",
     "drizzle-orm": "0.45.4",
     "next": "16.5.3",
+    "pdf-lib": "1.17.1",
     "postgres": "4.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -40,6 +43,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
     "prettier": "3.10.3",

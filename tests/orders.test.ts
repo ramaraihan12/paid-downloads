@@ -36,6 +36,9 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
+// The real one only works inside a request that Next.js handles.
+vi.mock('next/server', () => ({ after: () => {} }));
+
 beforeEach(() => {
   request.cookies.clear();
   request.headers = new Headers({ 'x-vercel-forwarded-for': randomUUID() });

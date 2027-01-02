@@ -3,11 +3,21 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { POST } from '@/app/api/webhooks/testpay/route';
 import { papers } from '@/lib/catalog';
+import { requestCopy } from '@/lib/copy-queue';
 import { db } from '@/lib/db';
 import { orders, testpayPayments, webhookEvents } from '@/lib/db/schema';
 import { createOrder, listOrders } from '@/lib/orders';
 import type { PaymentEvent } from '@/lib/payments/provider';
 import { getTestPayment, settleTestSubject } from '@/lib/payments/testpay';
+
+// Next.js runs these once the answer is out. The tests run them when they want to look.
+const afterwards = vi.hoisted((): (() => Promise<void>)[] => []);
+
+vi.mock('next/server', () => ({
+  after: (task: () => Promise<void>) => void afterwards.push(task),
+}));
+
+vi.mock('@/lib/copy-queue', () => ({ requestCopy: vi.fn(async () => 'made') }));
 
 const DAY = 24 * 60 * 60 * 1000;
 const random = () => randomBytes(16).toString('hex');
@@ -17,6 +27,8 @@ let sessionHash: string;
 let paymentId: string;
 
 beforeEach(async () => {
+  afterwards.length = 0;
+  vi.clearAllMocks();
   sessionHash = random();
   await createOrder({ sessionHash, paper: papers[0]!, currency: 'USD' });
   paymentId = (await order()).providerPaymentId!;
@@ -64,6 +76,8 @@ async function deliver(sent: PaymentEvent) {
   return ((await response.json()) as { outcome: string }).outcome;
 }
 
+const finishWork = () => Promise.all(afterwards.splice(0).map((task) => task()));
+
 const recorded = (id: string) =>
   db.select().from(webhookEvents).where(eq(webhookEvents.eventId, id));
 
@@ -72,6 +86,32 @@ test('a successful payment marks the order as paid', async () => {
   expect(await deliver(sent)).toBe('applied');
   expect(await order()).toMatchObject({ status: 'paid', paidAt: expect.any(Date) });
   expect(await recorded(sent.id)).toMatchObject([{ outcome: 'applied', type: sent.type }]);
+});
+
+test('a payment asks for the personal copy once, after the answer', async () => {
+  const sent = event();
+  await Promise.all([deliver(sent), deliver(sent), deliver(event())]);
+  expect(requestCopy).not.toHaveBeenCalled();
+  await finishWork();
+  expect(requestCopy).toHaveBeenCalledExactlyOnceWith({
+    orderId: (await order()).id,
+    paper: 'isometric',
+  });
+});
+
+test('a payment that did not go through asks for no copy', async () => {
+  await deliver(event({ type: 'payment.failed' }));
+  await deliver(event({ amount: 1 }));
+  expect(afterwards).toEqual([]);
+});
+
+test('a copy that cannot be made does not hurt the payment, and only its error name is logged', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(requestCopy).mockRejectedValueOnce(new TypeError('secret detail'));
+  expect(await deliver(event())).toBe('applied');
+  await finishWork();
+  expect((await order()).status).toBe('paid');
+  expect(log.mock.calls.flat().join(' ')).toMatch(/TypeError$/);
 });
 
 test('a repeated delivery changes nothing', async () => {
