@@ -1,0 +1,79 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "FilesBucket",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::paid-downloads-files-${ACCOUNT_ID}",
+        "arn:aws:s3:::paid-downloads-files-${ACCOUNT_ID}/*"
+      ]
+    },
+    {
+      "Sid": "FindShopState",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::paid-downloads-state-${ACCOUNT_ID}"
+    },
+    {
+      "Sid": "ShopState",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::paid-downloads-state-${ACCOUNT_ID}/shop/*"
+    },
+    {
+      "Sid": "Queues",
+      "Effect": "Allow",
+      "Action": "sqs:*",
+      "Resource": [
+        "arn:aws:sqs:*:${ACCOUNT_ID}:paid-downloads-copies",
+        "arn:aws:sqs:*:${ACCOUNT_ID}:paid-downloads-copies-failed"
+      ]
+    },
+    {
+      "Sid": "Function",
+      "Effect": "Allow",
+      "Action": "lambda:*",
+      "Resource": [
+        "arn:aws:lambda:*:${ACCOUNT_ID}:function:paid-downloads-copies",
+        "arn:aws:lambda:*:${ACCOUNT_ID}:event-source-mapping:*"
+      ]
+    },
+    {
+      "Sid": "CreateMapping",
+      "Effect": "Allow",
+      "Action": "lambda:CreateEventSourceMapping",
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:*:${ACCOUNT_ID}:function:paid-downloads-copies"
+        }
+      }
+    },
+    {
+      "Sid": "LogGroup",
+      "Effect": "Allow",
+      "Action": "logs:*",
+      "Resource": [
+        "arn:aws:logs:*:${ACCOUNT_ID}:log-group:/aws/lambda/paid-downloads-copies",
+        "arn:aws:logs:*:${ACCOUNT_ID}:log-group:/aws/lambda/paid-downloads-copies:*"
+      ]
+    },
+    {
+      "Sid": "FindLogGroup",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*"
+    },
+    {
+      "Sid": "GiveWorkerItsRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::${ACCOUNT_ID}:role/paid-downloads-worker",
+      "Condition": {
+        "StringEquals": { "iam:PassedToService": "lambda.amazonaws.com" }
+      }
+    }
+  ]
+}
