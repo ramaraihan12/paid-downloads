@@ -113,6 +113,7 @@ tf shop plan -detailed-exitcode
 step 'send a job through the queue and download the copy'
 files=paid-downloads-files-$account
 S3_BUCKET=$files S3_ENDPOINT=$server S3_REGION=$AWS_REGION \
+  S3_ACCESS_KEY_ID=fake S3_SECRET_ACCESS_KEY=fake \
   COPIES_S3_ACCESS_KEY_ID=fake COPIES_S3_SECRET_ACCESS_KEY=fake \
   COPIES_QUEUE_URL=$server/$account/paid-downloads-copies AWS_ENDPOINT_URL=$server \
   pnpm exec vitest run tests/aws.test.ts -t 'gets a personal copy from the Lambda function'
